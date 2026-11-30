@@ -159,12 +159,14 @@ existing build).
    publishing.
 2. A push to `master`, the daily scheduled scan and manual dispatch run the
    publication pipeline per component, containerd first. It rebuilds when the
-   resolved inputs (module upgrades excluded, since each build derives them) or
-   this repository's commit differ from the active release, when a rescan of the
-   active release finds fixable findings, when no release exists, or on
-   `force_rebuild`. A current, clean release completes without rebuilding. The
-   smoke test pairs the candidate with the other component's active release, or
-   with its official binaries before the first release.
+   resolved inputs (module upgrades excluded, since each build derives them)
+   differ from the active release, or a file the build reads changed since its
+   commit (anything but documentation, agent instructions, editor settings and
+   the Renovate configuration), when a rescan of the active release finds
+   fixable findings, when no release exists, or on `force_rebuild`. A current,
+   clean release completes without rebuilding. The smoke test pairs the
+   candidate with the other component's active release, or with its official
+   binaries before the first release.
 3. The weekly retention job deletes completed workflow runs older than 60 days.
    It never touches releases.
 4. `renovate.yml` runs Renovate weekly (Monday night, Europe/Rome) and on demand

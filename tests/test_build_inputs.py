@@ -157,6 +157,49 @@ class ResolveTests(unittest.TestCase):
         self.assertEqual(result["dependencies"]["libpathrs"]["version"], "0.2.6")
 
 
+class RepositoryInputTests(unittest.TestCase):
+    ACTIVE, HEAD = "a" * 40, "b" * 40
+
+    def git(self, cat_file=0, fetch=0, diff=0):
+        """A stand-in for git that records its calls and answers each subcommand as given."""
+        self.calls = []
+        answers = {"cat-file": cat_file, "fetch": fetch, "diff": diff}
+
+        def run(arguments, **kwargs):
+            self.calls.append(arguments)
+            return subprocess.CompletedProcess(arguments, answers[arguments[1]])
+        return run
+
+    def test_changes_only_to_files_no_build_reads_keep_the_active_build_current(self):
+        self.assertFalse(inputs.inputs_changed_since(self.ACTIVE, self.HEAD, run=self.git(diff=0)))
+        diff = self.calls[-1]
+        self.assertEqual(diff[:6], ["git", "diff", "--quiet", self.ACTIVE, self.HEAD, "--"])
+        for path in ("README.md", "docs", "renovate.json5", ".github/workflows/renovate.yml"):
+            self.assertIn(f":(exclude){path}", diff)
+        self.assertNotIn(":(exclude)tests", diff)
+
+    def test_a_changed_input_rebuilds(self):
+        self.assertTrue(inputs.inputs_changed_since(self.ACTIVE, self.HEAD, run=self.git(diff=1)))
+
+    def test_a_missing_commit_is_fetched_before_the_comparison(self):
+        self.assertFalse(inputs.inputs_changed_since(self.ACTIVE, self.HEAD, run=self.git(cat_file=1, fetch=0, diff=0)))
+        self.assertEqual([call[1] for call in self.calls], ["cat-file", "fetch", "diff"])
+
+    def test_an_unreachable_commit_rebuilds_without_comparing(self):
+        self.assertTrue(inputs.inputs_changed_since(self.ACTIVE, self.HEAD, run=self.git(cat_file=1, fetch=1)))
+        self.assertNotIn("diff", [call[1] for call in self.calls])
+
+    def test_a_missing_or_malformed_commit_rebuilds_without_git(self):
+        for commit in [None, "", "main", "A" * 40, "a" * 39, "--output=/tmp/x"]:
+            with self.subTest(commit=commit):
+                self.assertTrue(inputs.inputs_changed_since(commit, self.HEAD, run=self.git()))
+                self.assertEqual(self.calls, [])
+
+    def test_the_same_commit_is_current_without_git(self):
+        self.assertFalse(inputs.inputs_changed_since(self.HEAD, self.HEAD, run=self.git()))
+        self.assertEqual(self.calls, [])
+
+
 class ReleaseDecisionTests(unittest.TestCase):
     TAGS = ["containerd-2.3.7-custom.1", "containerd-2.3.7-custom.2", "containerd-2.3.8-custom.1",
             "runc-1.5.2-custom.9", "runc-1.5.2-custom.10", "containerd-2.3.7-check", "v2.3.7"]
@@ -179,6 +222,9 @@ class ReleaseDecisionTests(unittest.TestCase):
         self.assertTrue(inputs.needs_rebuild(current, dict(current), "r0", "r1"))
         self.assertTrue(inputs.needs_rebuild(current, dict(current), "r1", "r1", findings=True))
         self.assertTrue(inputs.needs_rebuild(current, dict(current), "r1", "r1", force=True))
+        # The commit check is delegated: another commit with the same inputs stays current.
+        self.assertFalse(inputs.needs_rebuild(current, dict(current), "a" * 40, "b" * 40, changed=lambda commit, revision: False))
+        self.assertTrue(inputs.needs_rebuild(current, dict(current), "a" * 40, "b" * 40, changed=lambda commit, revision: True))
 
     def test_module_overrides_alone_do_not_trigger_a_rebuild(self):
         current = {"schema_version": 1, "component": "runc", "module_overrides": {}}

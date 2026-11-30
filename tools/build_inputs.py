@@ -245,10 +245,39 @@ def base_fingerprint(inputs):
     return fingerprint({key: value for key, value in inputs.items() if key != "module_overrides"})
 
 
-def needs_rebuild(inputs, active_inputs, active_revision, revision, findings=False, force=False):
+# Files no build reads: documentation, agent instructions, editor settings and the Renovate
+# configuration. A commit that changes only these leaves the active release current. Everything
+# else is an input, tests and workflows included: they validate the build, and a push to
+# master runs them only through a rebuild. Keep this list to files nothing in the build or
+# its validation reads.
+NON_IMAGE_PATHS = ("README.md", "AGENTS.md", "CLAUDE.md", "docs", ".vscode", ".claude",
+                   "renovate.json5", ".github/workflows/renovate.yml")
+
+
+def inputs_changed_since(commit, revision, run=subprocess.run):
+    """Whether a file outside NON_IMAGE_PATHS differs between the active release's commit and
+    `revision`. An empty, malformed or unreachable commit counts as changed: a doubt rebuilds."""
+    if commit == revision:
+        return False
+    if not isinstance(commit, str) or not re.fullmatch(r"[0-9a-f]{40}", commit):
+        return True
+
+    def git(*arguments):
+        return run(["git", *arguments], cwd=ROOT, stdout=subprocess.DEVNULL,
+                   stderr=subprocess.DEVNULL, check=False).returncode
+
+    # A shallow checkout lacks the active release's commit; one commit is enough to compare trees.
+    if git("cat-file", "-e", commit + "^{commit}") and git("fetch", "--quiet", "--no-tags", "--depth=1", "origin", commit):
+        return True
+    excludes = [f":(exclude){path}" for path in NON_IMAGE_PATHS]
+    return git("diff", "--quiet", commit, revision, "--", ".", *excludes) != 0
+
+
+def needs_rebuild(inputs, active_inputs, active_revision, revision, findings=False, force=False,
+                  changed=inputs_changed_since):
     return (force or findings or active_inputs is None
             or base_fingerprint(inputs) != base_fingerprint(active_inputs)
-            or active_revision != revision)
+            or changed(active_revision, revision))
 
 
 def main():
