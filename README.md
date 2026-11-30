@@ -174,7 +174,9 @@ existing build).
    the Dependency Dashboard issue, each as an item of its own, and gets its own
    pull request only once approved. Ticking a box on the Dependency Dashboard
    issue (an approval, a retry) starts a run at once instead of at the weekly
-   one; Renovate's own edits of the issue start none. New GitHub Actions
+   one; Renovate's own edits of the issue start none. Merging one of Renovate's
+   pull requests also starts a run, so the dashboard and the next cumulative
+   pull request follow the merge instead of the weekly run. New GitHub Actions
    versions and a new Trivy line go in one cumulative pull request. Renovate
    leaves alone the Go minor and the build bases, which follow upstream's
    release builds, and the module upgrades, which follow the findings. Nothing

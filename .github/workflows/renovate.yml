@@ -1,6 +1,7 @@
 name: Renovate
 run-name: >-
   ${{ github.event_name == 'issues' && 'Renovate after a Dependency Dashboard edit'
+  || github.event_name == 'pull_request' && 'Renovate after a merged Renovate pull request'
   || 'Renovate dependency updates' }}
 
 # Opens or refreshes one cumulative pull request with the updates the image workflows do not
@@ -11,7 +12,9 @@ run-name: >-
 # pull requests and workflows read and write; checks and commit statuses read; metadata read.
 # Besides the weekly and the manual runs, a person's edit of the Dependency Dashboard (ticking
 # an approval or a retry box) starts a run at once. Only collaborators with write access can
-# edit an issue the App opened.
+# edit an issue the App opened. Merging one of Renovate's own pull requests starts a run as
+# well, so the dashboard and the next cumulative pull request follow the merge instead of
+# waiting for the weekly run.
 on:
   schedule:
     # UTC schedule; Europe/Rome: Monday 00:47 CET / 01:47 CEST.
@@ -28,6 +31,8 @@ on:
           - debug
   issues:
     types: [edited]
+  pull_request:
+    types: [closed]
 
 permissions:
   contents: read
@@ -40,12 +45,19 @@ jobs:
   renovate:
     # Issue edits count only on the dashboard and only by a person: Renovate rewrites the
     # dashboard on every run, and edits made with an App token start workflows, so its own
-    # edits would loop.
+    # edits would loop. A closed pull request counts only when it was merged from one of
+    # Renovate's branches in this repository, not from a fork that names a branch the same
+    # way, and not when it was closed without merging.
     if: >-
-      github.event_name != 'issues' ||
-      (github.event.issue.title == 'Dependency Dashboard' &&
+      github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' ||
+      (github.event_name == 'issues' &&
+      github.event.issue.title == 'Dependency Dashboard' &&
       github.event.issue.user.login == 'ragtime-renovate[bot]' &&
-      github.event.sender.type != 'Bot')
+      github.event.sender.type != 'Bot') ||
+      (github.event_name == 'pull_request' &&
+      github.event.pull_request.merged == true &&
+      startsWith(github.event.pull_request.head.ref, 'renovate/') &&
+      github.event.pull_request.head.repo.full_name == github.repository)
     runs-on: ubuntu-latest
     # Renovate clones the repository itself with the App token; no checkout is needed.
     steps:
