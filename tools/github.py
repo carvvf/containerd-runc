@@ -11,8 +11,14 @@ import subprocess
 import urllib.error
 import urllib.request
 
+from .transient import with_retries
+
 API = "https://api.github.com/"
 USER_AGENT = "containerd-runc"
+# Methods whose repetition after a lost answer leaves the same state and gets the same
+# answer. POST is left out: a repeated release creation or asset upload could duplicate
+# it. DELETE is left out too: its repetition answers 404 once the first one succeeded.
+RETRIED_METHODS = frozenset({"GET", "HEAD", "PUT", "PATCH"})
 
 
 @lru_cache(maxsize=1)
@@ -68,14 +74,22 @@ def api_request(url, method="GET", data=None, content_type="application/json", a
         body = data if isinstance(data, bytes) else json.dumps(data).encode()
         headers["Content-Type"] = content_type
     request = urllib.request.Request(url, data=body, headers=headers, method=method)
-    try:
-        with urllib.request.urlopen(request, timeout=300) as response:
-            raw = response.read()
-            return (json.loads(raw) if raw else None), response.headers.get("Link", "")
-    except urllib.error.HTTPError as error:
-        if error.code in {403, 429} and (limit := rate_limit_error(error, source)):
-            raise limit from error
-        raise
+
+    def attempt():
+        try:
+            with urllib.request.urlopen(request, timeout=300) as response:
+                raw = response.read()
+                return (json.loads(raw) if raw else None), response.headers.get("Link", "")
+        except urllib.error.HTTPError as error:
+            # A rate limit with its reset time is definite, so it becomes a ValueError,
+            # which is not retried.
+            if error.code in {403, 429} and (limit := rate_limit_error(error, source)):
+                raise limit from error
+            raise
+
+    if method.upper() not in RETRIED_METHODS:
+        return attempt()
+    return with_retries(f"GitHub API {method} {url.split('?', 1)[0]}", attempt)
 
 
 def request_json(url):
@@ -100,5 +114,11 @@ def download(url, timeout=300):
     if not url.startswith("https://"):
         raise ValueError("HTTPS is required for build inputs")
     request = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
-    with urllib.request.urlopen(request, timeout=timeout) as response:
-        return response.read()
+
+    def attempt():
+        with urllib.request.urlopen(request, timeout=timeout) as response:
+            return response.read()
+
+    # Callers verify the content against a checksum or digest, so a retried download is
+    # checked like the first.
+    return with_retries(f"Download of {url}", attempt)

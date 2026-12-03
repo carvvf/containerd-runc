@@ -184,11 +184,24 @@ existing build).
    release builds, and the module upgrades, which follow the findings. Nothing
    is merged automatically. Pull requests validate `renovate.json5` with the
    Renovate release `renovate.yml` runs.
-5. Both Dockerfiles refresh the package index through `docker/retry.sh`, mounted
-   for the command only: up to five attempts with pauses of 30, 60, 90 and 120
-   seconds, with `--error-on=any` so that an unreachable source fails it too
-   (apt only warns about one and exits 0). A mirror that is mid-sync no longer
+5. Both Dockerfiles run the package index update, the upgrade and the install
+   through `docker/retry.sh`, mounted for the command only: up to five attempts
+   with pauses of 30, 60, 90 and 120 seconds, with `--error-on=any` so that an
+   unreachable source fails the update too (apt only warns about one and exits 0).
+   A mirror that is mid-sync or an archive unreachable for a few minutes no longer
    fails a build at once; a failure that outlasts every attempt still fails it.
+   apt downloads every package before it unpacks any, so a repeated upgrade or
+   install starts from a clean state.
+6. GitHub API reads, the release publication (`PATCH`), the downloads of build
+   inputs and release assets, and the base-image digest reads are retried the
+   same way while the service fails transiently (a 408, 425, 429, 5xx answer, a
+   broken connection or a timeout), as during the GHCR outage of 2026-12-02.
+   `RETRY_ATTEMPTS` and `RETRY_DELAY` change the attempts and the first pause.
+   The draft creation and the asset uploads (`POST`) and the deletion of
+   workflow runs (`DELETE`) are not retried: repeating them after a lost answer
+   could duplicate a release or asset, or fail on a run already deleted. A rate
+   limit with its reset time, a refusal or a missing resource fails at once, and
+   downloaded content is verified against its checksum after every attempt.
 
 ## Consumption
 

@@ -3,11 +3,14 @@
 #
 # Package index downloads fail while a distribution mirror is mid-sync: apt reports
 # "Hash Sum mismatch" or "File has unexpected size (...) Mirror sync in progress?" and
-# exits non-zero, and the same download succeeds a few minutes later. apt's own
-# Acquire::Retries retries a failed file at once, with no pause, and its documentation
-# does not say it covers those mismatches, so the builds and the package-upgrade check
-# retry the whole index update here. A failure that outlasts every attempt still fails,
-# with the command's own exit status.
+# exits non-zero, and the same download succeeds a few minutes later. Package downloads
+# fail the same way while the archive is unreachable for a few minutes ("Connection timed
+# out", "Unable to connect"). apt's own Acquire::Retries retries a failed file at once,
+# with no pause, and its documentation does not say it covers those mismatches, so the
+# builds retry the whole index update and each upgrade or install here. apt
+# downloads every package before it unpacks any, so a download failure leaves nothing to
+# undo, and a repeated install fetches only what is still missing. A failure that
+# outlasts every attempt still fails, with the command's own exit status.
 #
 # usage: retry.sh COMMAND [ARGUMENT...]
 # RETRY_ATTEMPTS (default 5) sets the number of attempts and RETRY_DELAY (default 30) the

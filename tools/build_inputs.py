@@ -11,6 +11,7 @@ import re
 import subprocess
 
 from .github import download, github_pages, request_json
+from .transient import with_retries
 
 ROOT = Path(__file__).resolve().parents[1]
 SCHEMA_VERSION = 1
@@ -161,7 +162,8 @@ def runc_dependencies(release_script, seccomp_script, pathrs_script):
 
 
 def image_digest(reference):
-    output = subprocess.check_output(["docker", "buildx", "imagetools", "inspect", reference], text=True)
+    output = with_retries(f"Digest read of {reference}", lambda: subprocess.check_output(
+        ["docker", "buildx", "imagetools", "inspect", reference], text=True))
     match = re.search(r"^Digest:\s+(sha256:[0-9a-f]{64})\s*$", output, re.M)
     if not match:
         raise ValueError(f"Cannot resolve image digest: {reference}")

@@ -189,6 +189,26 @@
       "group": "test"
     },
     {
+      "label": "Test: transient retries",
+      "type": "process",
+      "command": "/usr/bin/python3",
+      "args": [
+        "-m",
+        "unittest",
+        "discover",
+        "-s",
+        "tests",
+        "-p",
+        "test_transient.py"
+      ],
+      "options": {
+        "cwd": "${workspaceFolder}"
+      },
+      "problemMatcher": [],
+      "hide": true,
+      "group": "test"
+    },
+    {
       "label": "Lint: Dockerfiles",
       "hide": true,
       "type": "shell",
@@ -285,6 +305,7 @@
         "Test: release publication",
         "Test: retention policy",
         "Test: package index retry",
+        "Test: transient retries",
         "Lint: Dockerfiles",
         "Lint: shell scripts",
         "Lint: POSIX shell scripts",
