@@ -12,7 +12,7 @@ set -euo pipefail
 # --series prints the minor series and --floor the lowest accepted patch
 # release instead. TRIVY_VERSION selects an explicit release, which must belong
 # to the series, be at or above the floor, and be published on Docker Hub.
-TRIVY_SERIES='0.76'
+TRIVY_SERIES='0.77'
 # 0.76.1 is built with Go 1.27.3, which fixes CVE-2026-111943 in the scanner.
 TRIVY_FLOOR='0.76.1'
 TRIVY_TAGS_URL="https://hub.docker.com/v2/repositories/aquasec/trivy/tags?page_size=100&name=${TRIVY_SERIES}."
