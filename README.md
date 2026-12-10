@@ -231,3 +231,34 @@ See `docs/k3s_containerd_runtime.md` in `ragtime-rag-orch` for its side.
 The repository's own files are licensed under the Apache License 2.0. The
 rebuilt components keep their own licenses; see
 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+
+## Trivy catalog request resilience
+
+The resolver fetches Docker Hub's Trivy tag catalog through
+`scripts/trivy/fetch-tags.sh`. Each page gets at most four HTTP attempts with 2, 4 and
+8 second backoff, a 5 second connection timeout, at most 30 seconds per transfer, and
+a 150 second budget including waits. A valid `Retry-After` delay is respected; a hint
+that would exhaust the budget stops resolution instead of retrying early.
+
+Retries cover catalog 404 responses, transient HTTP statuses, DNS/connection failures,
+timeouts and interrupted transfers. The 404 exception applies only to the allowlisted
+Trivy catalog URLs, never to missing image manifests or other services. Authentication,
+certificate validation and local configuration errors fail immediately. HTTPS verification
+stays enabled and each failed attempt's body and headers are discarded. Successful
+recovery emits informational stderr messages, not GitHub warning annotations.
+
+The Python/jq resolver validates every page and the complete tag count before selecting
+a stable patch of the reviewed line at or above its floor. Malformed or incomplete JSON,
+invalid pagination and persistent failures remain errors. No cached/older scanner or
+`latest` fallback is introduced. Existing versions, schedules and publication gates stay
+unchanged. Scanner reuse between workflow phases is a separate change.
+
+The offline regression tests replace curl and sleep with local fixtures; they never
+contact a registry, download an image or wait through real retry delays. From the
+repository root, use system Python's standard library after the required test approval:
+
+```bash
+/usr/bin/python3 -m unittest discover -s scripts/trivy -p test_resolver.py
+```
+
+No application virtual environment or dependency update is required for these tests.

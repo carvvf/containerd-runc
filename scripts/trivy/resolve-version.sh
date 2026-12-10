@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+TRIVY_SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+
 # Local and CI scans follow the newest patch release of this Trivy minor series
 # published as an aquasec/trivy image, so scanner and vulnerability-matching
 # fixes arrive without a repository change. Trivy is still 0.x: a new minor
@@ -55,15 +57,59 @@ if [ -n "${requested}" ]; then
 fi
 
 # Only exact X.Y.Z tags count: release candidates and other suffixed tags never
-# match. A registry error stops the caller instead of falling back to an older
+# match. Persistent catalog failures stop resolution instead of selecting an older
 # scanner.
 tags=()
 url="${TRIVY_TAGS_URL}"
+declare -A trivy_seen_pages=()
+declare -A trivy_seen_tags=()
+trivy_expected_count=-1
+trivy_received=0
 while [ -n "${url}" ]; do
-  page="$(curl --fail --silent --show-error --location --retry 3 "${url}")"
-  mapfile -t -O "${#tags[@]}" tags < <(jq -r '.results[]?.name' <<<"${page}")
+  if [[ -n "${trivy_seen_pages["${url}"]:-}" ]]; then
+    trivy_version_error "Catalog pagination repeats ${url}."
+  fi
+  trivy_seen_pages["${url}"]=1
+  page="$(bash "${TRIVY_SCRIPT_DIR}/fetch-tags.sh" "${url}")"
+  if ! jq -e '
+    type == "object" and (.count | type == "number") and
+    (.count >= 0 and .count == (.count | floor)) and
+    (.results | type == "array") and
+    all(.results[]; type == "object" and (.name | type == "string") and
+        (.name | test("^[A-Za-z0-9_][A-Za-z0-9_.-]{0,127}$")) and
+        (.name | test("[[:cntrl:]]") | not)) and
+    has("next") and (.next == null or (.next | type == "string" and length > 0)) and
+    ((.results | length) > 0 or .next == null)
+  ' <<<"${page}" >/dev/null; then
+    trivy_version_error "Invalid catalog page at ${url}."
+  fi
+  trivy_page_count="$(jq -r '.count' <<<"${page}")"
+  if [ "${trivy_expected_count}" -eq -1 ]; then
+    trivy_expected_count="${trivy_page_count}"
+  fi
+  if [ "${trivy_page_count}" -ne "${trivy_expected_count}" ]; then
+    trivy_version_error "Catalog count changed during pagination; resolve again."
+  fi
+  trivy_page_size="$(jq -r '.results | length' <<<"${page}")"
+  trivy_received=$((trivy_received + trivy_page_size))
+  if [ "${trivy_received}" -gt "${trivy_expected_count}" ]; then
+    trivy_version_error "Catalog contains more tags than declared."
+  fi
+  trivy_names="$(jq -r '.results[].name' <<<"${page}")"
+  while IFS= read -r trivy_name; do
+    if [ -n "${trivy_name}" ]; then
+      if [[ -n "${trivy_seen_tags["${trivy_name}"]:-}" ]]; then
+        trivy_version_error "Catalog repeats a tag; no scanner version selected."
+      fi
+      trivy_seen_tags["${trivy_name}"]=1
+      tags+=("${trivy_name}")
+    fi
+  done <<<"${trivy_names}"
   url="$(jq -r '.next // empty' <<<"${page}")"
 done
+if [ "${trivy_received}" -ne "${trivy_expected_count}" ]; then
+  trivy_version_error "Incomplete tag catalog; no scanner version selected."
+fi
 
 version="$(printf '%s\n' "${tags[@]}" | jq -R -r -s --arg pattern "${series_pattern}" --arg requested "${requested}" '
   [ split("\n")[]

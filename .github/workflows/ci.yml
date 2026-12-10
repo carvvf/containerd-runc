@@ -29,16 +29,18 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Check resolver, module, scan, release and retention decisions
-        run: python3 -m unittest discover -s tests -p 'test_*.py'
+        run: |
+          python3 -m unittest discover -s tests -p 'test_*.py'
+          python3 -m unittest discover -s scripts/trivy -p test_resolver.py
       - name: Check shell scripts
         run: |
           bash -n tests/smoke-cri.sh
-          bash -n scripts/trivy/resolve-version.sh
+          bash -n scripts/trivy/resolve-version.sh scripts/trivy/fetch-tags.sh
           bash -n docker/apply-module-overrides.sh
           sh -n docker/retry.sh
           docker run --rm --entrypoint shellcheck -v "$PWD:/workspace:ro" -w /workspace \
             koalaman/shellcheck-alpine:v0.10.0 --shell=bash -x \
-            tests/smoke-cri.sh scripts/trivy/resolve-version.sh docker/apply-module-overrides.sh
+            tests/smoke-cri.sh scripts/trivy/resolve-version.sh scripts/trivy/fetch-tags.sh docker/apply-module-overrides.sh
           docker run --rm --entrypoint shellcheck -v "$PWD:/workspace:ro" -w /workspace \
             koalaman/shellcheck-alpine:v0.10.0 --shell=sh docker/retry.sh
       - name: Check Dockerfiles
