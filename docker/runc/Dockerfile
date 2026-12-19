@@ -22,7 +22,8 @@ RUN for name in GO_VERSION GO_SHA256 UPSTREAM_TAG UPSTREAM_REVISION LIBSECCOMP_V
       if [ -z "${!name}" ]; then echo "${name} is a required build argument." >&2; exit 1; fi; \
     done
 # The build packages of upstream's Dockerfile, without its cross-compilers and
-# integration-test tools.
+# integration-test tools. rust-src: from runc 1.5.4, build-libpathrs.sh rebuilds the
+# Rust standard library without backtraces by default, which needs its sources.
 # Every apt command that downloads goes through retry.sh, mounted for the command only:
 # the index update and the package downloads of upgrade and install are retried with
 # growing pauses while a distribution mirror is mid-sync or unreachable, and
@@ -33,7 +34,7 @@ RUN --mount=type=bind,source=retry.sh,target=/mnt/retry.sh \
     && DEBIAN_FRONTEND=noninteractive sh /mnt/retry.sh apt-get -y upgrade \
     && DEBIAN_FRONTEND=noninteractive sh /mnt/retry.sh apt-get install -y --no-install-recommends \
       build-essential ca-certificates cargo cargo-auditable clang curl gawk git gperf \
-      lld pkg-config xz-utils \
+      lld pkg-config rust-src xz-utils \
     && rm -rf /var/lib/apt/lists/*
 RUN curl -fsSL "https://go.dev/dl/go${GO_VERSION}.linux-amd64.tar.gz" -o /tmp/go.tar.gz \
     && echo "${GO_SHA256}  /tmp/go.tar.gz" | sha256sum -c - \
