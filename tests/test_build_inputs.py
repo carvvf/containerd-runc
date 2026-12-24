@@ -210,9 +210,15 @@ class ReleaseDecisionTests(unittest.TestCase):
         self.assertEqual(inputs.next_version("runc", "1.5.2", self.TAGS), "1.5.2-custom.11")
 
     def test_active_tag_is_the_newest_custom_release(self):
-        self.assertEqual(inputs.active_tag("containerd", self.TAGS), "containerd-2.3.8-custom.1")
-        self.assertEqual(inputs.active_tag("runc", self.TAGS), "runc-1.5.2-custom.10")
-        self.assertIsNone(inputs.active_tag("runc", ["containerd-2.3.7-custom.1"]))
+        self.assertEqual(inputs.active_tag("containerd", self.TAGS, (2, 3)), "containerd-2.3.8-custom.1")
+        self.assertEqual(inputs.active_tag("runc", self.TAGS, (1, 5)), "runc-1.5.2-custom.10")
+        self.assertIsNone(inputs.active_tag("runc", ["containerd-2.3.7-custom.1"], (1, 5)))
+
+    def test_active_tag_ignores_releases_of_another_line(self):
+        tags = self.TAGS + ["containerd-2.4.4-custom.1"]
+        self.assertEqual(inputs.active_tag("containerd", tags, (2, 3)), "containerd-2.3.8-custom.1")
+        self.assertEqual(inputs.active_tag("containerd", tags, (2, 4)), "containerd-2.4.4-custom.1")
+        self.assertIsNone(inputs.active_tag("containerd", tags, (2, 5)))
 
     def test_rebuild_conditions(self):
         current = {"schema_version": 1, "component": "runc", "go": {"version": "1.26.11"}}

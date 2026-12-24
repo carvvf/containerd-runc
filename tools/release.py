@@ -41,10 +41,10 @@ def published(releases):
     return [item for item in releases if not item.get("draft") and not item.get("prerelease")]
 
 
-def active(name, releases):
-    """The newest published custom release of a component, or None."""
+def active(name, releases, series):
+    """The newest published custom release of a component's line, or None."""
     candidates = published(releases)
-    tag = active_tag(name, [item["tag_name"] for item in candidates])
+    tag = active_tag(name, [item["tag_name"] for item in candidates], series)
     return next((item for item in candidates if item["tag_name"] == tag), None)
 
 

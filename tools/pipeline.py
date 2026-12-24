@@ -133,7 +133,7 @@ def partner(name, releases):
     directory = ROOT / "build" / other / "partner"
     if directory.exists():
         shutil.rmtree(directory)
-    active = release.active(other, releases)
+    active = release.active(other, releases, COMPONENTS[other].series)
     if active:
         version = release.fetch_binaries(active, directory)
     else:
@@ -176,7 +176,7 @@ def auto(name, trivy, revision, force=False):
     directory = ROOT / "build" / name
     inputs = resolve(name)
     releases = release.listing()
-    active = release.active(name, releases)
+    active = release.active(name, releases, COMPONENTS[name].series)
     active_inputs = active_revision = None
     findings = False
     unfixed = []

@@ -20,9 +20,9 @@ class DiscoveryTests(unittest.TestCase):
 
     def test_drafts_count_for_allocation_but_not_as_active(self):
         self.assertIn("containerd-2.3.7-custom.2", release.tag_names(self.RELEASES))
-        self.assertEqual(release.active("containerd", self.RELEASES)["tag_name"], "containerd-2.3.7-custom.1")
-        self.assertEqual(release.active("runc", self.RELEASES)["tag_name"], "runc-1.5.2-custom.1")
-        self.assertIsNone(release.active("runc", self.RELEASES[:3]))
+        self.assertEqual(release.active("containerd", self.RELEASES, (2, 3))["tag_name"], "containerd-2.3.7-custom.1")
+        self.assertEqual(release.active("runc", self.RELEASES, (1, 5))["tag_name"], "runc-1.5.2-custom.1")
+        self.assertIsNone(release.active("runc", self.RELEASES[:3], (1, 5)))
 
     def test_release_version_maps_tags_to_components(self):
         self.assertEqual(release.release_version(item("runc-1.5.2-custom.3")), ("runc", "1.5.2-custom.3"))

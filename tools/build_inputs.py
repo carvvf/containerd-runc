@@ -25,9 +25,9 @@ REPOSITORY = "carvvf/containerd-runc"
 # opens its pull request only once approved. A floor below a new line is still satisfied,
 # so the floors below need no change with it.
 # renovate: datasource=github-releases depName=containerd/containerd
-CONTAINERD_SERIES = "2.4"
+CONTAINERD_SERIES = "2.3"
 # renovate: datasource=github-releases depName=opencontainers/runc
-RUNC_SERIES = "1.6"
+RUNC_SERIES = "1.5"
 
 
 def parse_version(text):
@@ -232,9 +232,12 @@ def next_version(name, version, tags):
     return f"{version}-custom.{max(numbers, default=0) + 1}"
 
 
-def active_tag(name, tags):
-    """The newest custom release of a component: highest upstream version, then highest N."""
-    versions = custom_versions(name, tags)
+def active_tag(name, tags, series):
+    """The newest custom release of a component's line: highest upstream version, then highest N.
+
+    Releases of another line do not count. After a return to an earlier line, a newer line's
+    release would otherwise differ from the resolved inputs forever and rebuild every day."""
+    versions = {tag: key for tag, key in custom_versions(name, tags).items() if key[0][:2] == series}
     return max(versions, key=versions.get) if versions else None
 
 
