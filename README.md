@@ -45,6 +45,18 @@ Go minor is a reviewed change, not an automatic one. `CONTAINERD_SERIES` and
 floor below a new line is still satisfied, so a line change needs no floor
 change, only a floor review.
 
+The lines follow the K3s release that `ragtime-rag-orch` qualifies, not
+upstream's newest release: the suite ignores a line it has not adopted, and only
+the configured line receives rebuilds. They are reviewed when the suite
+qualifies another K3s release, against the containerd line that K3s embeds, the
+Kubernetes versions and end of life in containerd's
+[RELEASES.md](https://github.com/containerd/containerd/blob/main/RELEASES.md),
+and the runc version that containerd release is tested with
+(`script/setup/runc-version`). Nothing announces a new line. On 2026-12-24
+containerd 2.3 is an LTS line, supported until 2028-04-30 and for Kubernetes
+1.35 to 1.37, and K3s `v1.36.8+k3s1` and `v1.37.4+k3s1` embed 2.3.8; containerd
+2.3.9 is tested with runc 1.5.3.
+
 ## Build policy
 
 1. **Source.** The official tag, verified against the commit it names.
@@ -172,12 +184,11 @@ existing build).
 4. `renovate.yml` runs Renovate weekly (Monday night, Europe/Rome) and on demand
    as the `ragtime-renovate` GitHub App, whose client ID is the repository
    variable `RENOVATE_APP_CLIENT_ID` and private key the secret
-   `RENOVATE_APP_PRIVATE_KEY`. A new containerd or runc release line waits on
-   the Dependency Dashboard issue, each as an item of its own, and gets its own
-   pull request only once approved. Ticking a box on the Dependency Dashboard
-   issue (an approval, a retry) starts a run at once instead of at the weekly
-   one; Renovate's own edits of the issue start none. Merging one of Renovate's
-   pull requests also starts a run, so the dashboard and the next cumulative
+   `RENOVATE_APP_PRIVATE_KEY`. It never proposes a containerd or runc release
+   line, which follows the suite ([release lines](#release-lines)). Ticking a box
+   on the Dependency Dashboard issue (a retry) starts a run at once instead of at
+   the weekly one; Renovate's own edits of the issue start none. Merging one of
+   Renovate's pull requests also starts a run, so the dashboard and the next cumulative
    pull request follow the merge instead of the weekly run. New GitHub Actions
    versions and a new Trivy line go in one cumulative pull request. Renovate
    leaves alone the Go minor and the build bases, which follow upstream's

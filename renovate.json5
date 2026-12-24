@@ -9,18 +9,16 @@
   // Keep pinned GitHub Actions on a commit digest, with the release tag in a comment.
   extends: ["helpers:pinGitHubActionDigests"],
   enabledManagers: ["github-actions", "custom.regex"],
-  // A release line change needs explicit confirmation, so each line waits on the Dependency
-  // Dashboard as an item of its own and gets its own pull request only once approved there.
-  // GitHub Actions and the Trivy line go in one cumulative pull request. Nothing is merged
-  // automatically.
+  // GitHub Actions and the Trivy line go in one cumulative pull request. The containerd and
+  // runc lines are never proposed (last package rule). Nothing is merged automatically.
   dependencyDashboard: { enabled: true },
   automerge: false,
   // Major updates stay in the cumulative pull request instead of a branch of their own.
   separateMajorMinor: false,
   customManagers: [
     {
-      // CONTAINERD_SERIES and RUNC_SERIES in tools/build_inputs.py: only the line is pinned,
-      // and a release tag vX.Y.Z offers the line X.Y.
+      // CONTAINERD_SERIES and RUNC_SERIES in tools/build_inputs.py: the last package
+      // rule keeps Renovate from proposing another line.
       customType: "regex",
       managerFilePatterns: ["/^tools/build_inputs\\.py$/"],
       matchStrings: [
@@ -48,20 +46,11 @@
       groupName: "uncovered dependencies",
     },
     {
-      matchDepNames: ["containerd/containerd"],
-      dependencyDashboardApproval: true,
-      groupName: "containerd release line",
-      prBodyNotes: [
-        "A containerd release line change needs, before merging, the explanation of compatibility, tests, consumers and rollout that AGENTS.md requires, a floor review, and the matching change in ragtime-rag-orch, which ignores a new line until its own containerd line moves.",
-      ],
-    },
-    {
-      matchDepNames: ["opencontainers/runc"],
-      dependencyDashboardApproval: true,
-      groupName: "runc release line",
-      prBodyNotes: [
-        "A runc release line change needs, before merging, the explanation of compatibility, tests, consumers and rollout that AGENTS.md requires, a floor review, and the matching change in ragtime-rag-orch, which ignores a new line until its own runc line moves.",
-      ],
+      // The suite's K3s release decides these lines, not upstream's newest one: see AGENTS.md,
+      // release and compatibility policy. Patches need no pull request, the daily rebuild
+      // takes them.
+      matchDepNames: ["containerd/containerd", "opencontainers/runc"],
+      enabled: false,
     },
   ],
 }

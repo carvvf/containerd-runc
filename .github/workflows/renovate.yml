@@ -5,13 +5,13 @@ run-name: >-
   || 'Renovate dependency updates' }}
 
 # Opens or refreshes one cumulative pull request with the updates the image workflows do not
-# move on their own, and keeps the Dependency Dashboard issue that lists the reviewed changes
-# awaiting approval (see renovate.json5). Renovate acts as a GitHub App, so its pull requests
+# move on their own, and keeps the Dependency Dashboard issue. It never proposes a containerd or
+# runc release line (see renovate.json5). Renovate acts as a GitHub App, so its pull requests
 # trigger this repository's workflows like any other, and it may update workflow files.
 # The App is installed on this repository with these repository permissions: contents, issues,
 # pull requests and workflows read and write; checks and commit statuses read; metadata read.
 # Besides the weekly and the manual runs, a person's edit of the Dependency Dashboard (ticking
-# an approval or a retry box) starts a run at once. Only collaborators with write access can
+# a retry box) starts a run at once. Only collaborators with write access can
 # edit an issue the App opened. Merging one of Renovate's own pull requests starts a run as
 # well, so the dashboard and the next cumulative pull request follow the merge instead of
 # waiting for the weekly run.

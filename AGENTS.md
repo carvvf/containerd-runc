@@ -28,8 +28,13 @@ for the external container runtime of `ragtime-rag-orch`.
    `tools/build_inputs.py`, the only copy of each, at or above the floors there
    (containerd `2.3.7` contains the ExecSync drain fix first released in
    `2.3.5`; runc `1.5.2`). Each component is an independent release line.
-   Renovate lists a new line on the Dependency Dashboard and opens its pull
-   request only once approved; that approval is the confirmation rule 5 asks for.
+   The lines follow what `ragtime-rag-orch` qualifies with its K3s release, not
+   upstream's newest one, so Renovate never proposes them. Review them whenever
+   the suite qualifies another K3s release: the containerd line K3s embeds, the
+   Kubernetes versions and end of life in containerd's `RELEASES.md`, and the
+   runc version that containerd release is tested with. A line changes here
+   together with the suite, under rule 5, and before the current one reaches its
+   end of life.
 2. The Go toolchain is the newest stable patch of the Go minor that upstream's
    own release build declares (containerd
    `.github/workflows/release/Dockerfile`, runc `Dockerfile`), never older than
