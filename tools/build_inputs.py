@@ -25,9 +25,9 @@ REPOSITORY = "carvvf/containerd-runc"
 # opens its pull request only once approved. A floor below a new line is still satisfied,
 # so the floors below need no change with it.
 # renovate: datasource=github-releases depName=containerd/containerd
-CONTAINERD_SERIES = "2.3"
+CONTAINERD_SERIES = "2.4"
 # renovate: datasource=github-releases depName=opencontainers/runc
-RUNC_SERIES = "1.5"
+RUNC_SERIES = "1.6"
 
 
 def parse_version(text):
